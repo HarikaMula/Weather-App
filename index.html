@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body.light {
+  background-image: url('https://images.unsplash.com/photo-1506744038136-46273834b3fb');
+  background-size: cover;
+  background-position: center;
+  color: #1f2937;
+  position: relative;
+  overflow: hidden;
+}
+
+body.light::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  background-image: inherit;
+  background-size: cover;
+  background-position: center;
+  filter: blur(10px);
+  z-index: -1;
+}
+
+    body.dark {
+      background: #1f2937;
+      background-image: none;
+      color: #f9fafb;
+    }
+
+   .card {
+  background-color: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 1rem;
+  padding: 2rem;
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* REMOVE solid blue background from this ↓ */
+.light .card {
+  /* background-color: #5f9ede; ❌ Remove this */
+  color: #1f2937;
+}
+
+
+    .dark .card {
+      background-color: rgba(55, 65, 81, 0.7);
+      color: #f9fafb;
+    }
+
+    button, input {
+      outline: none;
+    }
+
+    .dark input {
+      background-color: #374151;
+      color: #f9fafb;
+      border: 1px solid #6b7280;
+    }
+  </style>
+</head>
+<body class="light transition-colors duration-500">
+  <div class="min-h-screen flex flex-col items-center justify-center px-4">
+    <div class="flex justify-between w-full max-w-2xl mb-4">
+      <button id="themeToggle" class="px-4 py-2 rounded bg-gray-700 text-white dark:bg-gray-200 dark:text-black">
+        🌗 Toggle Theme
+      </button>
+      <button id="locationBtn" class="px-4 py-2 rounded bg-blue-600 text-white">
+        📍 Current Location
+      </button>
+    </div>
+
+    <div class="card w-full max-w-2xl">
+      <div class="flex flex-col md:flex-row justify-between items-center mb-4 gap-2">
+        <input id="cityInput" type="text" placeholder="Enter city..." class="p-2 rounded border w-full md:w-2/3">
+        <button id="searchBtn" class="bg-pink-500 text-white px-4 py-2 rounded">Get Weather</button>
+        <button id="unitToggle" class="bg-pink-500 text-white px-4 py-2 rounded">°C / °F</button>
+      </div>
+
+     <!-- ... inside your existing #weatherInfo block ... -->
+<div id="weatherInfo" class="text-center hidden">
+  <h2 class="text-2xl font-bold mb-2" id="location"></h2>
+  <p id="date" class="text-base font-medium mb-2"></p> <!-- ADDED: Date below location -->
+  <p id="description" class="capitalize font-semibold text-lg"></p>
+  <h3 id="temp" class="text-4xl font-bold my-2"></h3>
+  <p id="humidity" class="font-semibold text-base"></p>
+  <p id="wind" class="font-semibold text-base"></p>
+  <p id="sunrise" class="font-semibold text-base"></p>
+  <p id="sunset" class="font-semibold text-base"></p>
+</div>
+
+<!-- ADDED FORECAST SECTION BELOW -->
+<div id="forecast" class="mt-6 w-full max-w-2xl hidden">
+  <h3 class="text-xl font-bold text-center mb-2">5-Day Forecast</h3>
+  <div id="forecastList" class="grid grid-cols-2 md:grid-cols-5 gap-2 text-center"></div>
+</div>
+
+
+
+      <div id="loading" class="text-center hidden mt-4">
+        <p>Loading...</p>
+      </div>
+    </div>
+  </div>
+  <script>
+const apiKey = 'bdbbd72db3e76af5758a319bc40955c8';
+
+const themeToggle = document.getElementById('themeToggle');
+const locationBtn = document.getElementById('locationBtn');
+const cityInput = document.getElementById('cityInput');
+const searchBtn = document.getElementById('searchBtn');
+const unitToggle = document.getElementById('unitToggle');
+const weatherInfo = document.getElementById('weatherInfo');
+const loading = document.getElementById('loading');
+
+let currentUnit = 'metric';
+let isDark = false;
+
+themeToggle.addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  document.body.classList.toggle('light');
+  isDark = !isDark;
+});
+
+unitToggle.addEventListener('click', () => {
+  currentUnit = currentUnit === 'metric' ? 'imperial' : 'metric';
+  if (cityInput.value) {
+    getWeatherByCity(cityInput.value);
+  }
+});
+
+searchBtn.addEventListener('click', () => {
+  const city = cityInput.value.trim();
+  if (city) getWeatherByCity(city);
+});
+
+locationBtn.addEventListener('click', () => {
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const { latitude, longitude } = position.coords;
+      cityInput.value = '';
+      getWeatherByCoords(latitude, longitude);
+    },
+    () => {
+      alert('Location access denied!');
+    }
+  );
+});
+
+function getWeatherByCity(city) {
+  showLoading(true);
+  fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=${currentUnit}`)
+    .then(res => res.json())
+    .then(data => {
+      displayWeather(data);
+      getForecast(data.coord.lat, data.coord.lon);
+    })
+    .catch(err => alert('Error fetching data'))
+    .finally(() => showLoading(false));
+}
+
+function getWeatherByCoords(lat, lon) {
+  showLoading(true);
+  fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=${currentUnit}`)
+    .then(res => res.json())
+    .then(data => {
+      displayWeather(data);
+      getForecast(lat, lon);
+    })
+    .catch(err => alert('Error fetching data'))
+    .finally(() => showLoading(false));
+}
+
+function formatDate(timezoneOffset) {
+  const utc = new Date().getTime() + new Date().getTimezoneOffset() * 60000;
+  const localTime = new Date(utc + timezoneOffset * 1000);
+  return localTime.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+
+function displayWeather(data) {
+  if (data.cod !== 200) {
+    alert('City not found');
+    return;
+  }
+
+  const temp = data.main.temp;
+  const humidity = data.main.humidity;
+  const wind = data.wind.speed;
+  const sunrise = formatTime(data.sys.sunrise, data.timezone);
+  const sunset = formatTime(data.sys.sunset, data.timezone);
+
+  document.getElementById('location').textContent = `${data.name}, ${data.sys.country}`;
+  document.getElementById('date').textContent = formatDate(data.timezone);
+  document.getElementById('description').textContent = data.weather[0].description;
+  document.getElementById('temp').textContent = `${temp} °${currentUnit === 'metric' ? 'C' : 'F'}`;
+  document.getElementById('humidity').textContent = `💧 Humidity: ${humidity}%`;
+  document.getElementById('wind').textContent = `💨 Wind: ${wind} ${currentUnit === 'metric' ? 'm/s' : 'mph'}`;
+  document.getElementById('sunrise').textContent = `🌞 Sunrise: ${sunrise}`;
+  document.getElementById('sunset').textContent = `🌙 Sunset: ${sunset}`;
+
+  weatherInfo.classList.remove('hidden');
+}
+
+function getForecast(lat, lon) {
+  fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&units=${currentUnit}&appid=${apiKey}`)
+    .then(res => res.json())
+    .then(data => displayForecast(data));
+}
+
+function displayForecast(data) {
+  const forecastList = document.getElementById('forecastList');
+  forecastList.innerHTML = '';
+  const dailyMap = {};
+
+  for (let item of data.list) {
+    const date = new Date(item.dt_txt).toLocaleDateString();
+    if (!dailyMap[date] && Object.keys(dailyMap).length < 5) {
+      dailyMap[date] = item;
+    }
+  }
+
+  Object.values(dailyMap).forEach(item => {
+    const date = new Date(item.dt * 1000);
+    const day = date.toLocaleDateString('en-US', { weekday: 'short' });
+    const icon = item.weather[0].icon;
+    const temp = Math.round(item.main.temp);
+
+    const card = `
+      <div class="p-2 rounded shadow-md card">
+        <p class="font-bold">${day}</p>
+        <img src="https://openweathermap.org/img/wn/${icon}.png" class="mx-auto w-10 h-10" alt="icon">
+        <p class="text-sm">${temp}°${currentUnit === 'metric' ? 'C' : 'F'}</p>
+      </div>
+    `;
+    forecastList.innerHTML += card;
+  });
+
+  document.getElementById('forecast').classList.remove('hidden');
+}
+
+function formatTime(unixTime, timezone) {
+  const date = new Date((unixTime + timezone) * 1000);
+  let hours = date.getUTCHours();
+  const minutes = date.getUTCMinutes().toString().padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  return `${hours}:${minutes} ${ampm}`;
+}
+
+function showLoading(show) {
+  loading.classList.toggle('hidden', !show);
+  weatherInfo.classList.toggle('hidden', show);
+}
+</script>
+</body>
+</html>
